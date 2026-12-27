@@ -52,12 +52,12 @@ contract VaultMathTest is Test {
     }
 
     function testFees() public pure {
-        assertEq(FeeMath.feeOnRaw(100, 1e6), 1);
-        assertEq(FeeMath.feeOnTotal(101, 1e6), 1);
-        assertEq(FeeMath.feeOnTotal(1, 1), 1);
-        assertEq(FeeMath.feeOnTotal(100, 1e8), 50);
-        assertEq(DilutionMath.performanceFeeShares(100, 0.1e18, 1100, 1000), 9);
-        assertEq(DilutionMath.performanceFeeShares(1, 0.1e18, 1100, 1000), 0);
+        assertEq(FeeMath.feeOnRaw(100, 1e6, 1e8), 1);
+        assertEq(FeeMath.feeOnTotal(101, 1e6, 1e8), 1);
+        assertEq(FeeMath.feeOnTotal(1, 1, 1e8), 1);
+        assertEq(FeeMath.feeOnTotal(100, 1e8, 1e8), 50);
+        assertEq(DilutionMath.performanceFeeShares(100, 0.1e18, 1e18, 1100, 1000), 9);
+        assertEq(DilutionMath.performanceFeeShares(1, 0.1e18, 1e18, 1100, 1000), 0);
         assertEq(DilutionMath.sharesToMint(0, 0, 0), 0);
     }
 
@@ -97,18 +97,29 @@ contract VaultMathTest is Test {
         return n / d + (up && n % d != 0 ? 1 : 0);
     }
 
-    function testFuzzWithdrawalFeeRoundTrip(uint128 net, uint32 rate) public pure {
-        rate %= 100_000_001;
-        uint256 fee = FeeMath.feeOnRaw(net, rate);
-        assertEq(fee, _div(uint256(net) * rate, 1e8, true));
-        assertEq(FeeMath.feeOnTotal(net + fee, rate), fee);
+    function testEquivalentFeeScales() public pure {
+        assertEq(FeeMath.feeOnRaw(101, 100, 1e4), FeeMath.feeOnRaw(101, 1e6, 1e8));
+        assertEq(FeeMath.feeOnTotal(102, 100, 1e4), FeeMath.feeOnTotal(102, 1e16, 1e18));
+        assertEq(DilutionMath.performanceFeeShares(100, 1, 10, 1100, 1000), 9);
     }
 
-    function testFuzzPerformanceFee(uint96 gain, uint96 principal, uint96 supply, uint64 rate) public pure {
-        rate %= 1e18 + 1;
+    function testFuzzWithdrawalFeeRoundTrip(uint128 net, uint64 rate, uint64 denominator) public pure {
+        uint256 scale = uint256(denominator) + 1;
+        uint256 r = uint256(rate) % (scale + 1);
+        uint256 fee = FeeMath.feeOnRaw(net, r, scale);
+        assertEq(fee, _div(uint256(net) * r, scale, true));
+        assertEq(FeeMath.feeOnTotal(net + fee, r, scale), fee);
+    }
+
+    function testFuzzPerformanceFee(uint96 gain, uint96 principal, uint96 supply, uint64 rate, uint64 denominator)
+        public
+        pure
+    {
+        uint256 scale = uint256(denominator) + 1;
+        uint256 r = uint256(rate) % (scale + 1);
         uint256 total = uint256(principal) + 1 + gain;
-        uint256 fee = uint256(gain) * rate / 1e18;
-        assertEq(DilutionMath.performanceFeeShares(gain, rate, total, supply), fee * supply / (total - fee));
+        uint256 fee = uint256(gain) * r / scale;
+        assertEq(DilutionMath.performanceFeeShares(gain, r, scale, total, supply), fee * supply / (total - fee));
     }
 
     function testInvalidInputs() public {
@@ -116,19 +127,26 @@ contract VaultMathTest is Test {
         this.invalid(0);
         vm.expectRevert(abi.encodeWithSelector(AssetMath.ExponentTooLarge.selector, uint8(78)));
         this.invalid(1);
-        vm.expectRevert(abi.encodeWithSelector(FeeMath.InvalidWithdrawalFee.selector, 1e8 + 1));
+        vm.expectRevert(abi.encodeWithSelector(FeeMath.InvalidFee.selector, 1e8 + 1, 1e8));
         this.invalid(2);
         vm.expectRevert(DilutionMath.FeesExceedOrEqualAssets.selector);
         this.invalid(3);
-        vm.expectRevert(abi.encodeWithSelector(DilutionMath.InvalidPerformanceFee.selector, 1e18 + 1));
+        vm.expectRevert(abi.encodeWithSelector(FeeMath.InvalidFee.selector, 1e18 + 1, 1e18));
         this.invalid(4);
+        for (uint256 i = 5; i <= 7; ++i) {
+            vm.expectRevert(abi.encodeWithSelector(FeeMath.InvalidFee.selector, 0, 0));
+            this.invalid(i);
+        }
     }
 
     function invalid(uint256 scenario) external pure returns (uint256) {
         if (scenario == 0) return AssetMath.fromBase(1, 0, 6, DOWN);
         if (scenario == 1) return AssetMath.toBase(1, 1, 78, DOWN);
-        if (scenario == 2) return FeeMath.feeOnRaw(1, 1e8 + 1);
+        if (scenario == 2) return FeeMath.feeOnRaw(1, 1e8 + 1, 1e8);
         if (scenario == 3) return DilutionMath.sharesToMint(1, 1, 1);
-        return DilutionMath.performanceFeeShares(1, 1e18 + 1, 2, 1);
+        if (scenario == 4) return DilutionMath.performanceFeeShares(1, 1e18 + 1, 1e18, 2, 1);
+        if (scenario == 5) return FeeMath.feeOnRaw(1, 0, 0);
+        if (scenario == 6) return FeeMath.feeOnTotal(1, 0, 0);
+        return DilutionMath.performanceFeeShares(1, 0, 0, 2, 1);
     }
 }

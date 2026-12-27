@@ -24,18 +24,18 @@ A positive deposit can round to zero shares. The caller sets minimum output requ
 
 ## Withdrawal fees
 
-Let `D = 1e8` and `r` be the withdrawal fee rate in [0, D]. Both calculations round up.
+Let `D` be the caller-supplied positive scale and `r` be the withdrawal fee rate in [0, D]. Both calculations round up.
 
-- `feeOnRaw(net, r) = ceil(net × r / D)`
-- `feeOnTotal(gross, r) = ceil(gross × r / (D + r))`
+- `feeOnRaw(net, r, D) = ceil(net × r / D)`
+- `feeOnTotal(gross, r, D) = ceil(gross × r / (D + r))`
 
-For net 100 and a 1% fee, the gross amount is 101. Redeeming 101 gross incurs a fee of 1. Both helpers enforce the configured rate range directly.
+For net 100 and a 1% fee, the gross amount is 101. Redeeming 101 gross incurs a fee of 1. Both helpers enforce the rate range. For `feeOnTotal`, `D + r` must fit in uint256.
 
 ## Fee shares
 
 The caller determines eligible yield. A change in the accounting baseline or a principal deposit must be excluded before calling the library.
 
-1. Compute `F = floor(eligibleYield × performanceRate / 1e18)`. The maximum rate is 1e18.
+1. Compute `F = floor(eligibleYield × performanceRate / scale)`. Pass a positive scale immediately after the rate in `performanceFeeShares`. The rate cannot exceed the scale.
 2. With post-yield assets A including F and pre-mint supply S, mint `floor(F × S / (A − F))` shares. This solves for the fee recipient's share of the enlarged supply. No virtual offsets apply.
 
 Zero fee returns zero. A positive fee at least as large as A reverts. The library uses full-precision multiplication and division for the fee calculation, so an intermediate product can exceed uint256 when the final value fits. The original hook's checked multiplication would revert in that case.

@@ -7,8 +7,8 @@ Five Solidity libraries for the arithmetic used by YieldNest vaults. All functio
 | [AssetMath](src/AssetMath.sol) | `toBase`, `fromBase`, `scaleDecimals` | Raw base units per whole asset |
 | [ShareMath](src/ShareMath.sol) | `toShares`, `toAssets`, `pricePerShare` | Raw shares and base units |
 | [ConversionMath](src/ConversionMath.sol) | `convertToAssets`, `convertToShares` | Raw assets and shares, with intermediate base units for conversions |
-| [FeeMath](src/FeeMath.sol) | `feeOnRaw`, `feeOnTotal` | Withdrawal rate of 1e6 means 1% |
-| [DilutionMath](src/DilutionMath.sol) | `sharesToMint`, `performanceFeeShares` | Performance rate of 1e17 means 10% |
+| [FeeMath](src/FeeMath.sol) | `feeOnRaw`, `feeOnTotal` | Withdrawal rate / scale, e.g. 1e6 / 1e8 = 1% |
+| [DilutionMath](src/DilutionMath.sol) | `sharesToMint`, `performanceFeeShares` | Performance rate / scale, e.g. 1e17 / 1e18 = 10% |
 
 ## Quote a USDC deposit
 
