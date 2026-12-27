@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {Test} from "forge-std/Test.sol";
+import {ConversionMath} from "../src/ConversionMath.sol";
 import {AssetMath} from "../src/AssetMath.sol";
 import {ShareMath} from "../src/ShareMath.sol";
 import {FeeMath} from "../src/FeeMath.sol";
@@ -65,18 +66,31 @@ contract VaultMathTest is Test {
         public
         pure
     {
-        uint256 rate = uint256(price) + 1;
-        decimals %= 19;
-        uint256 unit = 10 ** uint256(decimals);
+        ConversionMath.Params memory p = ConversionMath.Params(assets, supply, uint256(price) + 1, decimals % 19);
+        _checkConversions(amount, p, up);
+    }
+
+    function _checkConversions(uint256 amount, ConversionMath.Params memory p, bool up) private pure {
+        uint256 unit = 10 ** uint256(p.assetDecimals);
         Math.Rounding rounding = up ? UP : DOWN;
-        uint256 base = AssetMath.toBase(amount, rate, decimals, rounding);
-        assertEq(base, _div(amount * rate, unit, up));
-        uint256 a = uint256(assets) + 1;
-        uint256 s = uint256(supply) + 1;
-        assertEq(ShareMath.toShares(base, assets, supply, rounding), _div(base * s, a, up));
-        base = ShareMath.toAssets(amount, assets, supply, rounding);
+        uint256 a = p.totalBaseAssets + 1;
+        uint256 s = p.totalSupply + 1;
+        (uint256 output, uint256 base) = ConversionMath.convertToShares(amount, p, rounding);
+        assertEq(base, _div(amount * p.rate, unit, up));
+        assertEq(output, _div(base * s, a, up));
+        (output, base) = ConversionMath.convertToAssets(amount, p, rounding);
         assertEq(base, _div(amount * a, s, up));
-        assertEq(AssetMath.fromBase(base, rate, decimals, rounding), _div(base * unit, rate, up));
+        assertEq(output, _div(base * unit, p.rate, up));
+    }
+
+    function testConvertToAssetsRoundsAtBothSteps() public pure {
+        ConversionMath.Params memory p = ConversionMath.Params(1, 3, 15, 1);
+        (uint256 assets, uint256 base) = ConversionMath.convertToAssets(9, p, DOWN);
+        assertEq(base, 4);
+        assertEq(assets, 2);
+        (assets, base) = ConversionMath.convertToAssets(9, p, UP);
+        assertEq(base, 5);
+        assertEq(assets, 4);
     }
 
     function _div(uint256 n, uint256 d, bool up) private pure returns (uint256) {

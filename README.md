@@ -1,11 +1,12 @@
 # Vault Math
 
-Four Solidity libraries for the arithmetic used by YieldNest vaults. All functions are `internal pure`. Callers supply rates, totals and fee policy. The libraries read no storage and make no external calls.
+Five Solidity libraries for the arithmetic used by YieldNest vaults. All functions are `internal pure`. Callers supply rates, totals and fee policy. The libraries read no storage and make no external calls.
 
 | Library | Functions | Units |
 |---|---|---|
 | [AssetMath](src/AssetMath.sol) | `toBase`, `fromBase`, `scaleDecimals` | Raw base units per whole asset |
 | [ShareMath](src/ShareMath.sol) | `toShares`, `toAssets`, `pricePerShare` | Raw shares and base units |
+| [ConversionMath](src/ConversionMath.sol) | `convertToAssets`, `convertToShares` | Raw assets and shares, with intermediate base units for conversions |
 | [FeeMath](src/FeeMath.sol) | `feeOnRaw`, `feeOnTotal` | Withdrawal rate of 1e6 means 1% |
 | [DilutionMath](src/DilutionMath.sol) | `sharesToMint`, `performanceFeeShares` | Performance rate of 1e17 means 10% |
 
@@ -15,17 +16,14 @@ For a vault with 1,200 base tokens and 1,000 shares, both with 18 decimals, assu
 
 ```solidity
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {AssetMath} from "./src/AssetMath.sol";
-import {ShareMath} from "./src/ShareMath.sol";
+import {ConversionMath} from "./src/ConversionMath.sol";
 
 function quote() pure returns (uint256 shares, uint256 usdc) {
-    Math.Rounding down = Math.Rounding.Floor;
-    uint256 base = AssetMath.toBase(100e6, 1e18, 6, down);
-    shares = ShareMath.toShares(base, 1200e18, 1000e18, down);
-
-    // Reverse quote at the same snapshot, before fees.
-    uint256 backing = ShareMath.toAssets(shares, 1200e18, 1000e18, down);
-    usdc = AssetMath.fromBase(backing, 1e18, 6, down); // 99.999999 USDC
+    ConversionMath.Params memory p = ConversionMath.Params({
+        totalBaseAssets: 1200e18, totalSupply: 1000e18, rate: 1e18, assetDecimals: 6
+    });
+    (shares,) = ConversionMath.convertToShares(100e6, p, Math.Rounding.Floor);
+    (usdc,) = ConversionMath.convertToAssets(shares, p, Math.Rounding.Floor); // 99.999999 USDC
 }
 ```
 
