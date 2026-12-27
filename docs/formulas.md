@@ -39,3 +39,21 @@ The caller determines eligible yield. A change in the accounting baseline or a p
 2. With post-yield assets A including F and pre-mint supply S, mint `floor(F × S / (A − F))` shares. This solves for the fee recipient's share of the enlarged supply. No virtual offsets apply.
 
 Zero fee returns zero. A positive fee at least as large as A reverts. The library uses full-precision multiplication and division for the fee calculation, so an intermediate product can exceed uint256 when the final value fits. The original hook's checked multiplication would revert in that case.
+
+## Interest and rates
+
+Use a positive rate scale `D` and a positive year length `Y` in the same units as elapsed time `t`. Both interest helpers return the gain on a constant principal `P`. Split periods at principal changes. Rates may exceed 100%.
+
+| Function | Calculation |
+|---|---|
+| `simpleInterest(P, r, t, Y, D)` | `floor(P × r × t / (Y × D))` |
+| `compoundInterest(P, r, t, Y, D)` | Approximately `P × ((1 + r / D) ^ (t / Y) − 1)` |
+| `relativeChange(a, b, D)` | `floor(abs(b − a) × D / a)` |
+| `annualizedReturn(a, b, t, Y, D)` | `floor((b − a) × Y × D / (a × t))` |
+| `ratePerSecond(amount, seconds, tokenUnit, rateScale)` | `floor(amount × rateScale / (seconds × tokenUnit))` |
+
+Both change calculations require a positive starting value. Relative change returns the magnitude in either direction. Annualization requires a nonnegative gain and positive elapsed time. It keeps the full change until division. For a stream, pass a positive duration, a positive rate scale and the raw units per whole token, e.g. `1e6` for USDC.
+
+Compound interest floors the rate and exponent to 18 decimals before calling Solady's `powWad`. The power is approximate and can err in either direction. Growth at or below one returns zero. The final multiplication rounds down. Very small rates or time fractions can disappear at this precision.
+
+Products computed outside `mulDiv` must fit in uint256, including `r × t`, `Y × D`, `a × t` and `seconds × tokenUnit` where used. Compound inputs must fit Solady's signed fixed-point domain. Extreme inputs can revert. See [formula sources](sources.md) for the corresponding caller checks and conventions.
