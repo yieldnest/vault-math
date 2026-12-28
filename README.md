@@ -13,6 +13,7 @@ Seven Solidity libraries for the arithmetic used by YieldNest vaults. All functi
 | [RateMath](src/RateMath.sol) | `relativeChange`, `annualizedReturn`, `ratePerSecond` | Scaled ratios and whole tokens per second times rate scale |
 
 [Formula sources](docs/sources.md) map the helpers to the YieldNest contracts that use the corresponding calculations.
+[Proposed formulas](docs/proposed-formulas.md) compare six candidates for future helpers across vault protocols.
 
 ## Quote a USDC deposit
 
