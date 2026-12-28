@@ -24,7 +24,12 @@ import {ConversionMath} from "./src/ConversionMath.sol";
 
 function quote() pure returns (uint256 shares, uint256 usdc) {
     ConversionMath.Params memory p = ConversionMath.Params({
-        totalBaseAssets: 1200e18, totalSupply: 1000e18, rate: 1e18, assetDecimals: 6
+        totalBaseAssets: 1200e18,
+        totalSupply: 1000e18,
+        rate: 1e18,
+        assetDecimals: 6,
+        virtualAssets: 1,
+        virtualShares: 1
     });
     (shares,) = ConversionMath.convertToShares(100e6, p, Math.Rounding.Floor);
     (usdc,) = ConversionMath.convertToAssets(shares, p, Math.Rounding.Floor); // 99.999999 USDC

@@ -12,6 +12,8 @@ library ConversionMath {
         uint256 totalSupply;
         uint256 rate; // Raw base units per whole asset
         uint8 assetDecimals;
+        uint256 virtualAssets; // Raw base units
+        uint256 virtualShares; // Raw share units
     }
 
     /// @notice Convert shares to gross assets, rounding each step independently.
@@ -20,7 +22,9 @@ library ConversionMath {
         pure
         returns (uint256 assets, uint256 baseAssets)
     {
-        baseAssets = ShareMath.toAssets(shares, p.totalBaseAssets, p.totalSupply, rounding);
+        baseAssets = ShareMath.toAssets(
+            shares, p.totalBaseAssets, p.totalSupply, p.virtualAssets, p.virtualShares, rounding
+        );
         assets = AssetMath.fromBase(baseAssets, p.rate, p.assetDecimals, rounding);
     }
 
@@ -31,6 +35,8 @@ library ConversionMath {
         returns (uint256 shares, uint256 baseAssets)
     {
         baseAssets = AssetMath.toBase(assets, p.rate, p.assetDecimals, rounding);
-        shares = ShareMath.toShares(baseAssets, p.totalBaseAssets, p.totalSupply, rounding);
+        shares = ShareMath.toShares(
+            baseAssets, p.totalBaseAssets, p.totalSupply, p.virtualAssets, p.virtualShares, rounding
+        );
     }
 }

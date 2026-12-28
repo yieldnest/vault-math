@@ -8,10 +8,12 @@ Let `U = 10 ** assetDecimals`, `R` be the rate in base units per whole asset, `A
 |---|---|
 | Asset to base | `assets × R / U` |
 | Base to asset | `base × U / R` |
-| Base to shares | `base × (S + 1) / (A + 1)` |
-| Shares to base | `shares × (A + 1) / (S + 1)` |
+| Base to shares | `base × (S + virtualShares) / (A + virtualAssets)` |
+| Shares to base | `shares × (A + virtualAssets) / (S + virtualShares)` |
 
-The virtual offsets assume a one-to-one initial ratio of raw shares to raw base units. Both totals must leave room for adding one. `pricePerShare` quotes a whole share with these offsets and rounds down. A vault with another offset policy needs its own conversion.
+Pass `virtualAssets` in raw base units and `virtualShares` in raw share units. Use the same pair for both conversions and `pricePerShare`, which rounds down. YieldNest uses `(1, 1)`. With a six-decimal base and eighteen-decimal shares, `(1, 1e12)` gives one whole share per whole base token at initialization.
+
+Each adjusted total must fit in uint256. Zero offsets are allowed, but conversion reverts if the adjusted denominator is zero. Callers using `(0, 0)` must handle an empty vault separately.
 
 | Operation | Order | Rounding |
 |---|---|---|

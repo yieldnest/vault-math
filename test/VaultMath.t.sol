@@ -15,25 +15,34 @@ contract VaultMathTest is Test {
     Math.Rounding constant UP = Math.Rounding.Ceil;
 
     function testEmptyAndResidualAssets() public pure {
-        assertEq(ShareMath.toShares(100, 0, 0, DOWN), 100);
-        assertEq(ShareMath.toShares(100, 100, 0, DOWN), 0);
-        assertEq(ShareMath.toAssets(1, 0, 99, DOWN), 0);
-        assertEq(ShareMath.pricePerShare(199, 99, 100), 200);
+        assertEq(ShareMath.toShares(100, 0, 0, 1, 1, DOWN), 100);
+        assertEq(ShareMath.toShares(100, 100, 0, 1, 1, DOWN), 0);
+        assertEq(ShareMath.toAssets(1, 0, 99, 1, 1, DOWN), 0);
+        assertEq(ShareMath.pricePerShare(199, 99, 100, 1, 1), 200);
+    }
+
+    function testVirtualBalances() public pure {
+        // Six-decimal base asset and eighteen-decimal shares.
+        assertEq(ShareMath.toShares(1e6, 0, 0, 1, 1e12, DOWN), 1e18);
+        assertEq(ShareMath.pricePerShare(0, 0, 1e18, 1, 1e12), 1e6);
+        // Equal offsets preserve the initial ratio but affect the share of accrued yield.
+        assertEq(ShareMath.toAssets(100, 110, 100, 100, 100, DOWN), 105);
+        assertEq(ShareMath.toAssets(100, 110, 100, 0, 0, DOWN), 110);
     }
 
     function testMixedDecimalDepositAndRedeem() public pure {
         uint256 base = AssetMath.toBase(100e6, 1e18, 6, DOWN);
         assertEq(base, 100e18);
-        uint256 shares = ShareMath.toShares(base, 1200e18, 1000e18, DOWN);
+        uint256 shares = ShareMath.toShares(base, 1200e18, 1000e18, 1, 1, DOWN);
         assertEq(shares, 83_333333333333333333);
-        uint256 redeemed = ShareMath.toAssets(shares, 1200e18, 1000e18, DOWN);
+        uint256 redeemed = ShareMath.toAssets(shares, 1200e18, 1000e18, 1, 1, DOWN);
         assertEq(AssetMath.fromBase(redeemed, 1e18, 6, DOWN), 100e6 - 1);
     }
 
     function testConversionRoundsAtBothSteps() public pure {
         // 1.5 base units at two shares per unit. A fused calculation would give 3.
-        assertEq(ShareMath.toShares(AssetMath.toBase(1, 15, 1, DOWN), 1, 3, DOWN), 2);
-        assertEq(ShareMath.toShares(AssetMath.toBase(1, 15, 1, UP), 1, 3, UP), 4);
+        assertEq(ShareMath.toShares(AssetMath.toBase(1, 15, 1, DOWN), 1, 3, 1, 1, DOWN), 2);
+        assertEq(ShareMath.toShares(AssetMath.toBase(1, 15, 1, UP), 1, 3, 1, 1, UP), 4);
     }
 
     function testScaleDecimals() public pure {
@@ -46,7 +55,7 @@ contract VaultMathTest is Test {
 
     function testFullPrecision() public pure {
         uint256 max = type(uint256).max;
-        assertEq(ShareMath.toAssets(max, max - 1, max - 1, DOWN), max);
+        assertEq(ShareMath.toAssets(max, max - 1, max - 1, 1, 1, DOWN), max);
         assertEq(AssetMath.toBase(max, 1e18, 18, UP), max);
         assertEq(AssetMath.toBase(1, 0, 18, DOWN), 0);
     }
@@ -62,19 +71,27 @@ contract VaultMathTest is Test {
     }
 
     // Independent reference with bounded intermediates for both directions and rounding modes.
-    function testFuzzConversions(uint64 amount, uint64 assets, uint64 supply, uint64 price, uint8 decimals, bool up)
-        public
-        pure
-    {
-        ConversionMath.Params memory p = ConversionMath.Params(assets, supply, uint256(price) + 1, decimals % 19);
+    function testFuzzConversions(
+        uint64 amount,
+        uint64 assets,
+        uint64 supply,
+        uint64 price,
+        uint8 decimals,
+        uint64 virtualAssets,
+        uint64 virtualShares,
+        bool up
+    ) public pure {
+        ConversionMath.Params memory p = ConversionMath.Params(
+            assets, supply, uint256(price) + 1, decimals % 19, uint256(virtualAssets) + 1, uint256(virtualShares) + 1
+        );
         _checkConversions(amount, p, up);
     }
 
     function _checkConversions(uint256 amount, ConversionMath.Params memory p, bool up) private pure {
         uint256 unit = 10 ** uint256(p.assetDecimals);
         Math.Rounding rounding = up ? UP : DOWN;
-        uint256 a = p.totalBaseAssets + 1;
-        uint256 s = p.totalSupply + 1;
+        uint256 a = p.totalBaseAssets + p.virtualAssets;
+        uint256 s = p.totalSupply + p.virtualShares;
         (uint256 output, uint256 base) = ConversionMath.convertToShares(amount, p, rounding);
         assertEq(base, _div(amount * p.rate, unit, up));
         assertEq(output, _div(base * s, a, up));
@@ -84,7 +101,7 @@ contract VaultMathTest is Test {
     }
 
     function testConvertToAssetsRoundsAtBothSteps() public pure {
-        ConversionMath.Params memory p = ConversionMath.Params(1, 3, 15, 1);
+        ConversionMath.Params memory p = ConversionMath.Params(1, 3, 15, 1, 1, 1);
         (uint256 assets, uint256 base) = ConversionMath.convertToAssets(9, p, DOWN);
         assertEq(base, 4);
         assertEq(assets, 2);
