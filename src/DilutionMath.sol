@@ -9,8 +9,12 @@ import {FeeMath} from "./FeeMath.sol";
 library DilutionMath {
     error FeesExceedOrEqualAssets();
 
-    /// @param feeAssets Fee in base units, already included in totalBaseAssets.
-    /// @param totalSupply Supply before fee shares are minted.
+    /// @notice Calculate the share issuance that gives the fee recipient a claim on the fee after dilution.
+    /// @dev Uses actual balances without virtual offsets. A zero fee returns zero.
+    /// @param feeAssets Fee in raw base units. A positive fee must be less than totalBaseAssets.
+    /// @param totalBaseAssets Accounted assets in raw base units, including the fee.
+    /// @param totalSupply Raw share supply before the fee mint.
+    /// @return Raw fee shares to mint, rounded down.
     function sharesToMint(uint256 feeAssets, uint256 totalBaseAssets, uint256 totalSupply)
         internal
         pure
@@ -21,7 +25,14 @@ library DilutionMath {
         return Math.mulDiv(feeAssets, totalSupply, totalBaseAssets - feeAssets);
     }
 
-    /// @notice Caller supplies fee-eligible yield excluding principal flows. The fee fraction is rate / scale.
+    /// @notice Calculate the shares owed for a performance fee on eligible yield.
+    /// @dev Round the asset fee down before calculating dilution. A positive fee must be less than totalBaseAssets.
+    /// @param eligibleYield Gain subject to the fee in raw base units, excluding principal flows.
+    /// @param rate Fee numerator, e.g. 1000 for 10% when scale is 10_000.
+    /// @param scale Positive value representing 100%. The rate must not exceed this value.
+    /// @param totalBaseAssets Raw base assets after recognizing the gain, including the fee.
+    /// @param totalSupply Raw share supply before the fee mint.
+    /// @return Raw performance fee shares to mint, rounded down.
     function performanceFeeShares(
         uint256 eligibleYield,
         uint256 rate,

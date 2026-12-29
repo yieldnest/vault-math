@@ -112,6 +112,7 @@ library InterestMath {
         return _interestFromGrowth(principal, FixedPointMathLib.expWad(SafeCast.toInt256(exponent)));
     }
 
+    /// @notice Convert a growth multiplier into interest earned on the starting balance.
     /// @param principal Starting balance in raw token units.
     /// @param growth Fixed-point multiplier including principal, where one WAD represents no change.
     /// @return Gain rounded down to raw token units, or zero for a multiplier at or below one WAD.
