@@ -3,13 +3,37 @@ pragma solidity ^0.8.24;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
-/// @notice Scaled changes, annual returns and token flows. All results round down.
+/// @notice Relative bounds, scaled changes, annual returns and token flows.
 library RateMath {
     error InvalidScale();
+    error InvalidLowerMargin(uint256 margin, uint256 scale);
     error InvalidDuration();
     error InvalidInitialValue();
     error InvalidUnit();
     error NegativeReturn();
+
+    /// @notice Smallest integer within the allowed decrease from a reference value.
+    /// @dev Subtracting a floor-rounded decrease rounds the lower bound up.
+    /// @param value Reference amount in raw units.
+    /// @param margin Maximum decrease, from zero through scale inclusive.
+    /// @param scale Positive value representing 100%, e.g. 10_000 for basis points.
+    /// @return Inclusive lower bound in the same units as value.
+    function lowerBound(uint256 value, uint256 margin, uint256 scale) internal pure returns (uint256) {
+        if (scale == 0) revert InvalidScale();
+        if (margin > scale) revert InvalidLowerMargin(margin, scale);
+        return value - Math.mulDiv(value, margin, scale);
+    }
+
+    /// @notice Largest integer within the allowed increase from a reference value.
+    /// @dev Adding a floor-rounded increase avoids computing scale + margin, which can overflow.
+    /// @param value Reference amount in raw units.
+    /// @param margin Maximum increase. May exceed scale if the resulting bound fits in uint256.
+    /// @param scale Positive value representing 100%, e.g. 10_000 for basis points.
+    /// @return Inclusive upper bound in the same units as value, rounded down.
+    function upperBound(uint256 value, uint256 margin, uint256 scale) internal pure returns (uint256) {
+        if (scale == 0) revert InvalidScale();
+        return value + Math.mulDiv(value, margin, scale);
+    }
 
     /// @notice Measure the magnitude of a gain or loss relative to the starting value.
     /// @param initialValue Positive starting value used as the denominator.

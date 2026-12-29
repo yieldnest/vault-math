@@ -52,11 +52,15 @@ Use a positive rate scale `D` and a positive year length `Y` in the same units a
 | `compoundInterest(P, r, t, Y, D)` | Approximately `P × ((1 + r / D) ^ (t / Y) − 1)` |
 | `continuousInterest(P, r, t, Y, D)` | Approximately `P × (exp(r × t / (D × Y)) − 1)` |
 | `continuousInterestFromAccumulator(P, sum, Y, D)` | Approximately `P × (exp(sum / (D × Y)) − 1)`, where `sum = Σ(rate × elapsed)` |
+| `lowerBound(value, margin, D)` | `ceil(value × (D − margin) / D)` |
+| `upperBound(value, margin, D)` | `floor(value × (D + margin) / D)` |
 | `relativeChange(a, b, D)` | `floor(abs(b − a) × D / a)` |
 | `annualizedReturn(a, b, t, Y, D)` | `floor((b − a) × Y × D / (a × t))` |
 | `ratePerSecond(amount, seconds, tokenUnit, rateScale)` | `floor(amount × rateScale / (seconds × tokenUnit))` |
 
 For `simpleInterest`, pass `Math.Rounding.Floor` to preserve the original behavior. A 5% change on 101 raw units is 5.05. For a maximum gain, add 5 (Floor) to get an upper bound of 106. For a minimum gain, add 6 (Ceil) to get a lower bound of 107. For a maximum loss, subtract 5 (Floor) to get a lower bound of 96.
+
+Bounds are inclusive and round inward. With a 5% margin, `lowerBound(101, 500, 1e4)` returns 96 and `upperBound(101, 500, 1e4)` returns 106. Pass separate margins for asymmetric limits. The lower margin cannot exceed 100%. The upper margin can exceed 100% if the result fits in uint256. Both helpers floor the absolute margin before subtracting or adding it.
 
 Both change calculations require a positive starting value. Relative change returns the magnitude in either direction. Annualization requires a nonnegative gain and positive elapsed time. It keeps the full change until division. For a stream, pass a positive duration, a positive rate scale and the raw units per whole token, e.g. `1e6` for USDC.
 

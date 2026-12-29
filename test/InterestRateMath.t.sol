@@ -69,6 +69,27 @@ contract InterestRateMathTest is Test {
         );
     }
 
+    function testRelativeBounds() public pure {
+        // The exact 5% band around 101 is [95.95, 106.05].
+        assertEq(RateMath.lowerBound(101, 500, 1e4), 96);
+        assertEq(RateMath.upperBound(101, 0.05e18, 1e18), 106);
+        assertEq(RateMath.lowerBound(101, 100, 100), 0);
+        assertEq(RateMath.upperBound(101, 200, 100), 303);
+        assertEq(RateMath.lowerBound(101, 0, 100), 101);
+        assertEq(RateMath.upperBound(101, 0, 100), 101);
+        uint256 max = type(uint256).max;
+        assertEq(RateMath.lowerBound(max, max - 1, max), 1);
+        assertEq(RateMath.upperBound(max / 2, max, max), max - 1);
+    }
+
+    function testFuzzRelativeBounds(uint128 value, uint64 margin, uint64 denominator) public pure {
+        uint256 d = uint256(denominator) + 1;
+        uint256 lowerMargin = uint256(margin) % (d + 1);
+        // Compare with the direct multipliers, rounding the lower bound up and the upper down.
+        assertEq(RateMath.lowerBound(value, lowerMargin, d), (value * (d - lowerMargin) + d - 1) / d);
+        assertEq(RateMath.upperBound(value, margin, d), value * (d + margin) / d);
+    }
+
     function testChangeAndFlow() public pure {
         assertEq(RateMath.relativeChange(100, 95, 1e4), 500);
         assertEq(RateMath.relativeChange(100, 105, 1e4), 500);
@@ -115,6 +136,12 @@ contract InterestRateMathTest is Test {
         this.invalid(8);
         vm.expectRevert(FixedPointMathLib.ExpOverflow.selector);
         this.invalid(9);
+        vm.expectRevert(RateMath.InvalidScale.selector);
+        this.invalid(10);
+        vm.expectRevert(RateMath.InvalidScale.selector);
+        this.invalid(11);
+        vm.expectRevert(abi.encodeWithSelector(RateMath.InvalidLowerMargin.selector, 101, 100));
+        this.invalid(12);
     }
 
     function invalid(uint256 scenario) external pure returns (uint256) {
@@ -127,6 +154,9 @@ contract InterestRateMathTest is Test {
         if (scenario == 6) return RateMath.ratePerSecond(1, 1, 1, 0);
         if (scenario == 7) return InterestMath.continuousInterest(0, 0, 0, 1, 0);
         if (scenario == 8) return InterestMath.continuousInterestFromAccumulator(1, 1, 0, 1);
-        return InterestMath.continuousInterest(1, 136, 1, 1, 1);
+        if (scenario == 9) return InterestMath.continuousInterest(1, 136, 1, 1, 1);
+        if (scenario == 10) return RateMath.lowerBound(1, 0, 0);
+        if (scenario == 11) return RateMath.upperBound(1, 0, 0);
+        return RateMath.lowerBound(1, 101, 100);
     }
 }
