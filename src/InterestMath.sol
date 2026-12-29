@@ -12,10 +12,16 @@ library InterestMath {
     error InvalidYear();
 
     /// @notice Calculate the magnitude of a linear change at the supplied APR.
+    /// @param principal Starting value in raw units, held constant throughout the period.
+    /// @param rate Absolute APR in units of scale, e.g. 500 for a 5% gain or loss when scale is 10_000.
+    /// @param elapsed Duration at this rate, in the same time units as year.
+    /// @param year Positive length of one accounting year, e.g. 365 days if elapsed is in seconds.
+    /// @param scale Positive value representing 100% APR.
     /// @param rounding Use Floor for a maximum allowed gain so the projected upper bound stays
     ///      at or below the exact cap. Use Ceil for a minimum required gain so the lower bound
     ///      stays at or above the exact minimum. When subtracting a loss, Floor on the loss
     ///      rounds the remaining value up. The caller handles the sign and any clamp at zero.
+    /// @return Unsigned change in the same raw units as principal, rounded once at the final division.
     function simpleInterest(
         uint256 principal,
         uint256 rate,
@@ -72,6 +78,7 @@ library InterestMath {
     /// @param elapsed Time at this rate, in the same units as year.
     /// @param year Positive length of an accounting year.
     /// @param rateScale Positive value representing a rate of 100%.
+    /// @return Estimated interest in raw token units, excluding principal.
     function continuousInterest(uint256 principal, uint256 rate, uint256 elapsed, uint256 year, uint256 rateScale)
         internal
         pure
@@ -85,7 +92,11 @@ library InterestMath {
     /// @dev Add rate * elapsed for each interval using the same scale and year. For a cumulative index,
     ///      pass the difference since the principal was last settled. Settle before changing principal.
     ///      The accumulated sum and rateScale * year must fit uint256. Extreme exponents can revert.
+    /// @param principal Starting balance in raw token units, constant across all intervals.
     /// @param accumulatedRateTime Sum of scaled continuous annual rates times their respective durations.
+    /// @param year Positive length of one accounting year in the time units used for each duration.
+    /// @param rateScale Positive value representing a 100% continuous annual rate across all intervals.
+    /// @return Estimated interest across all intervals in raw token units, excluding principal.
     function continuousInterestFromAccumulator(
         uint256 principal,
         uint256 accumulatedRateTime,
@@ -101,6 +112,9 @@ library InterestMath {
         return _interestFromGrowth(principal, FixedPointMathLib.expWad(SafeCast.toInt256(exponent)));
     }
 
+    /// @param principal Starting balance in raw token units.
+    /// @param growth Fixed-point multiplier including principal, where one WAD represents no change.
+    /// @return Gain rounded down to raw token units, or zero for a multiplier at or below one WAD.
     function _interestFromGrowth(uint256 principal, int256 growth) private pure returns (uint256) {
         // A multiplier at or below 1.0 leaves no positive interest to pay.
         if (growth <= SafeCast.toInt256(FixedPointMathLib.WAD)) return 0;
