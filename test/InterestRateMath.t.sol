@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 pragma solidity ^0.8.24;
 
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {Test} from "forge-std/Test.sol";
 import {InterestMath} from "../src/InterestMath.sol";
@@ -8,11 +9,20 @@ import {RateMath} from "../src/RateMath.sol";
 
 contract InterestRateMathTest is Test {
     function testLinearReturnAndInterest() public pure {
-        assertEq(InterestMath.simpleInterest(1000e6, 1000, 182.5 days, 365 days, 1e4), 50e6);
+        assertEq(InterestMath.simpleInterest(1000e6, 1000, 182.5 days, 365 days, 1e4, Math.Rounding.Floor), 50e6);
         assertEq(RateMath.annualizedReturn(1000e6, 1050e6, 182.5 days, 365 days, 1e4), 1000);
         // Rounding the change to a scaled ratio before annualizing would lose this gain.
         assertEq(RateMath.annualizedReturn(1000, 1001, 1, 365, 100), 36);
-        assertEq(InterestMath.simpleInterest(1, 1, 1, 365, 100), 0);
+        assertEq(InterestMath.simpleInterest(1, 1, 1, 365, 100, Math.Rounding.Floor), 0);
+    }
+
+    function testSimpleInterestBoundRounding() public pure {
+        // 5% of 101 is 5.05 raw units. Round the final bound inward.
+        uint256 down = InterestMath.simpleInterest(101, 5, 1, 1, 100, Math.Rounding.Floor);
+        uint256 up = InterestMath.simpleInterest(101, 5, 1, 1, 100, Math.Rounding.Ceil);
+        assertEq(101 + down, 106); // Maximum allowed growth
+        assertEq(101 + up, 107); // Minimum required growth
+        assertEq(101 - down, 96); // Maximum allowed loss
     }
 
     function testCompoundInterest() public pure {
@@ -72,7 +82,13 @@ contract InterestRateMathTest is Test {
         uint256 d = uint256(scale) + 1;
         uint256 p = uint256(principal) + 1;
         uint256 t = uint256(elapsed) + 1;
-        assertEq(InterestMath.simpleInterest(p, rate, t, y, d), p * rate * t / y / d);
+        assertEq(InterestMath.simpleInterest(p, rate, t, y, d, Math.Rounding.Floor), p * rate * t / y / d);
+        uint256 numerator = p * rate * t;
+        uint256 denominator = y * d;
+        assertEq(
+            InterestMath.simpleInterest(p, rate, t, y, d, Math.Rounding.Ceil),
+            numerator / denominator + (numerator % denominator == 0 ? 0 : 1)
+        );
         assertEq(RateMath.annualizedReturn(p, p + rate, t, y, d), uint256(rate) * y * d / p / t);
         assertEq(RateMath.relativeChange(p, p + rate, d), uint256(rate) * d / p);
         assertEq(RateMath.ratePerSecond(p, t, y, d), p * d / t / y);
@@ -102,7 +118,7 @@ contract InterestRateMathTest is Test {
     }
 
     function invalid(uint256 scenario) external pure returns (uint256) {
-        if (scenario == 0) return InterestMath.simpleInterest(1, 1, 1, 0, 1);
+        if (scenario == 0) return InterestMath.simpleInterest(1, 1, 1, 0, 1, Math.Rounding.Floor);
         if (scenario == 1) return InterestMath.compoundInterest(1, 1, 1, 1, 0);
         if (scenario == 2) return RateMath.relativeChange(0, 1, 1);
         if (scenario == 3) return RateMath.annualizedReturn(2, 1, 1, 1, 1);

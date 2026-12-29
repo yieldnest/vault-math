@@ -48,13 +48,15 @@ Use a positive rate scale `D` and a positive year length `Y` in the same units a
 
 | Function | Calculation |
 |---|---|
-| `simpleInterest(P, r, t, Y, D)` | `floor(P × r × t / (Y × D))` |
+| `simpleInterest(P, r, t, Y, D, rounding)` | `P × r × t / (Y × D)`, rounded once as requested |
 | `compoundInterest(P, r, t, Y, D)` | Approximately `P × ((1 + r / D) ^ (t / Y) − 1)` |
 | `continuousInterest(P, r, t, Y, D)` | Approximately `P × (exp(r × t / (D × Y)) − 1)` |
 | `continuousInterestFromAccumulator(P, sum, Y, D)` | Approximately `P × (exp(sum / (D × Y)) − 1)`, where `sum = Σ(rate × elapsed)` |
 | `relativeChange(a, b, D)` | `floor(abs(b − a) × D / a)` |
 | `annualizedReturn(a, b, t, Y, D)` | `floor((b − a) × Y × D / (a × t))` |
 | `ratePerSecond(amount, seconds, tokenUnit, rateScale)` | `floor(amount × rateScale / (seconds × tokenUnit))` |
+
+For `simpleInterest`, pass `Math.Rounding.Floor` to preserve the original behavior. A 5% change on 101 raw units is 5.05. For a maximum gain, add 5 (Floor) to get an upper bound of 106. For a minimum gain, add 6 (Ceil) to get a lower bound of 107. For a maximum loss, subtract 5 (Floor) to get a lower bound of 96.
 
 Both change calculations require a positive starting value. Relative change returns the magnitude in either direction. Annualization requires a nonnegative gain and positive elapsed time. It keeps the full change until division. For a stream, pass a positive duration, a positive rate scale and the raw units per whole token, e.g. `1e6` for USDC.
 
