@@ -1,22 +1,8 @@
 # Proposed vault math formulas
 
-These six candidates are research notes. The names below describe possible helpers. See [Formula notes](formulas.md) for the current libraries.
+These five candidates are research notes. The names below describe possible helpers. See [Formula notes](formulas.md) for the current libraries.
 
 Rates use a positive scale `D`, so `r / D` is the rate as a fraction. Amounts and shares are raw integers. The expressions describe the intended arithmetic and rounding. An implementation must also handle intermediate overflow.
-
-## Continuous interest
-
-`continuousInterest(principal, rate, elapsed, year, rateScale)`
-
-For principal `B`, continuously compounded annual rate `r / D`, elapsed time `t` and year length `Y > 0`, interest alone is
-
-```text
-B × (exp((r / D) × (t / Y)) − 1)
-```
-
-Use the same time units for `t` and `Y`. For a constant principal and varying rates, sum each interval's rate × time contribution before exponentiating. At a 10% continuous rate, 1,000 earns about 105.17 in one year. The existing `InterestMath.compoundInterest` takes effective APY, so a 10% input there earns about 100.
-
-[IPOR InterestRates](https://github.com/IPOR-Labs/ipor-protocol/blob/434327d363f237dbf628f45cdb7709ab929f4a30/contracts/libraries/math/InterestRates.sol#L16-L72) accepts an accumulated rate-time product. A fixed-point implementation would need explicit exponent limits and an approximation tolerance.
 
 ## Fixed management fee
 

@@ -44,12 +44,14 @@ Zero fee returns zero. A positive fee at least as large as A reverts. The librar
 
 ## Interest and rates
 
-Use a positive rate scale `D` and a positive year length `Y` in the same units as elapsed time `t`. Both interest helpers return the gain on a constant principal `P`. Split periods at principal changes. Rates may exceed 100%.
+Use a positive rate scale `D` and a positive year length `Y` in the same units as elapsed time `t`. All interest helpers return the gain on a constant principal `P`. Split periods at principal changes. Rates may exceed 100%.
 
 | Function | Calculation |
 |---|---|
 | `simpleInterest(P, r, t, Y, D)` | `floor(P × r × t / (Y × D))` |
 | `compoundInterest(P, r, t, Y, D)` | Approximately `P × ((1 + r / D) ^ (t / Y) − 1)` |
+| `continuousInterest(P, r, t, Y, D)` | Approximately `P × (exp(r × t / (D × Y)) − 1)` |
+| `continuousInterestFromAccumulator(P, sum, Y, D)` | Approximately `P × (exp(sum / (D × Y)) − 1)`, where `sum = Σ(rate × elapsed)` |
 | `relativeChange(a, b, D)` | `floor(abs(b − a) × D / a)` |
 | `annualizedReturn(a, b, t, Y, D)` | `floor((b − a) × Y × D / (a × t))` |
 | `ratePerSecond(amount, seconds, tokenUnit, rateScale)` | `floor(amount × rateScale / (seconds × tokenUnit))` |
@@ -59,3 +61,18 @@ Both change calculations require a positive starting value. Relative change retu
 Compound interest floors the rate and exponent to 18 decimals before calling Solady's `powWad`. The power is approximate and can err in either direction. Growth at or below one returns zero. The final multiplication rounds down. Very small rates or time fractions can disappear at this precision.
 
 Products computed outside `mulDiv` must fit in uint256, including `r × t`, `Y × D`, `a × t` and `seconds × tokenUnit` where used. Compound inputs must fit Solady's signed fixed-point domain. Extreme inputs can revert. See [formula sources](sources.md) for the corresponding caller checks and conventions.
+
+### Continuous interest and changing rates
+
+Use `continuousInterest` for one annual continuous rate. At 10% for one year, 1,000 earns about 105.17. A 10% effective APY earns 100. For the same growth curve, the continuous rate as a fraction is `ln(1 + APY)`, or about 9.531% for a 10% APY.
+
+For changing rates, add each previous rate times the duration it was in effect. Use one rate scale and year convention throughout. Include the time since the last update when settling. For a running index, use the difference between the current index and the index at entry or last settlement. Settle before changing the principal.
+
+```solidity
+// 5% for 10 days, 8% for 20 days and 12% for 30 days, in basis points.
+uint256 rateTime = 500 * 10 days + 800 * 20 days + 1200 * 30 days;
+uint256 gain = InterestMath.continuousInterestFromAccumulator(1000e6, rateTime, 365 days, 1e4);
+// 15_739012 raw units, or 15.739012 tokens with six decimals.
+```
+
+The caller stores the accumulated value. The library floors the combined exponent to 18 decimals once, evaluates `expWad` once and rounds the final gain down to raw units. The exponential approximation can err in either direction. The accumulator and `D × Y` must fit in uint256. The pinned Solady implementation reverts for a scaled exponent of `135305999368893231589` or higher.

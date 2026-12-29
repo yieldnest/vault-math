@@ -54,6 +54,47 @@ library InterestMath {
         int256 growth =
             FixedPointMathLib.powWad(SafeCast.toInt256(FixedPointMathLib.WAD + rateWad), SafeCast.toInt256(exponent));
 
+        return _interestFromGrowth(principal, growth);
+    }
+
+    /// @notice Interest earned at a fixed continuously compounded annual rate.
+    /// @dev A rate of 10% gives about 10.517% growth over one year.
+    ///      Interest = principal * (exp(rate * elapsed / (rateScale * year)) - 1).
+    /// @param principal Starting balance in raw token units.
+    /// @param rate Continuous annual rate, e.g. 1000 for 10% with rateScale = 10_000.
+    /// @param elapsed Time at this rate, in the same units as year.
+    /// @param year Positive length of an accounting year.
+    /// @param rateScale Positive value representing a rate of 100%.
+    function continuousInterest(uint256 principal, uint256 rate, uint256 elapsed, uint256 year, uint256 rateScale)
+        internal
+        pure
+        returns (uint256)
+    {
+        uint256 rateTime = principal == 0 ? 0 : rate * elapsed;
+        return continuousInterestFromAccumulator(principal, rateTime, year, rateScale);
+    }
+
+    /// @notice Interest earned across rate changes on a constant principal, excluding the principal itself.
+    /// @dev Add rate * elapsed for each interval using the same scale and year. For a cumulative index,
+    ///      pass the difference since the principal was last settled. Settle before changing principal.
+    ///      The accumulated sum and rateScale * year must fit uint256. Extreme exponents can revert.
+    /// @param accumulatedRateTime Sum of scaled continuous annual rates times their respective durations.
+    function continuousInterestFromAccumulator(
+        uint256 principal,
+        uint256 accumulatedRateTime,
+        uint256 year,
+        uint256 rateScale
+    ) internal pure returns (uint256) {
+        if (rateScale == 0) revert InvalidScale();
+        if (year == 0) revert InvalidYear();
+        if (principal == 0 || accumulatedRateTime == 0) return 0;
+
+        // Floor the combined exponent once to 18 decimals, then evaluate exp once for the whole period.
+        uint256 exponent = Math.mulDiv(accumulatedRateTime, FixedPointMathLib.WAD, rateScale * year);
+        return _interestFromGrowth(principal, FixedPointMathLib.expWad(SafeCast.toInt256(exponent)));
+    }
+
+    function _interestFromGrowth(uint256 principal, int256 growth) private pure returns (uint256) {
         // A multiplier at or below 1.0 leaves no positive interest to pay.
         if (growth <= SafeCast.toInt256(FixedPointMathLib.WAD)) return 0;
 

@@ -9,11 +9,11 @@ Seven Solidity libraries for the arithmetic used by YieldNest vaults. All functi
 | [ConversionMath](src/ConversionMath.sol) | `convertToAssets`, `convertToShares` | Raw assets and shares, with intermediate base units for conversions |
 | [FeeMath](src/FeeMath.sol) | `feeOnRaw`, `feeOnTotal` | Withdrawal rate / scale, e.g. 1e6 / 1e8 = 1% |
 | [DilutionMath](src/DilutionMath.sol) | `sharesToMint`, `performanceFeeShares` | Performance rate / scale, e.g. 1e17 / 1e18 = 10% |
-| [InterestMath](src/InterestMath.sol) | `simpleInterest`, `compoundInterest` | Interest in principal units, annual rate / scale |
+| [InterestMath](src/InterestMath.sol) | `simpleInterest`, `compoundInterest`, `continuousInterest`, `continuousInterestFromAccumulator` | Interest in principal units, annual rate / scale |
 | [RateMath](src/RateMath.sol) | `relativeChange`, `annualizedReturn`, `ratePerSecond` | Scaled ratios and whole tokens per second times rate scale |
 
-[Formula sources](docs/sources.md) map the helpers to the YieldNest contracts that use the corresponding calculations.
-[Proposed formulas](docs/proposed-formulas.md) compare six candidates for future helpers across vault protocols.
+[Formula sources](docs/sources.md) map the helpers to the contracts that use the corresponding calculations.
+[Proposed formulas](docs/proposed-formulas.md) compare five candidates for future helpers across vault protocols.
 
 ## Quote a USDC deposit
 
@@ -47,6 +47,6 @@ forge fmt --check
 forge test
 ```
 
-The project pins Solidity 0.8.24, OpenZeppelin Contracts 5.0.2 and Solady at `258f67c` for `powWad`. Use the same OpenZeppelin import mapping for the libraries and the caller so Solidity resolves `Math.Rounding` to the same type.
+The project pins Solidity 0.8.24, OpenZeppelin Contracts 5.0.2 and Solady at `258f67c` for `powWad` and `expWad`. Use the same OpenZeppelin import mapping for the libraries and the caller so Solidity resolves `Math.Rounding` to the same type.
 
 This first version has no production integration or independent audit.

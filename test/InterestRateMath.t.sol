@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 pragma solidity ^0.8.24;
 
+import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {Test} from "forge-std/Test.sol";
 import {InterestMath} from "../src/InterestMath.sol";
 import {RateMath} from "../src/RateMath.sol";
@@ -25,6 +26,37 @@ contract InterestRateMathTest is Test {
         assertEq(InterestMath.compoundInterest(0, 1, 1, 1, 1), 0);
         assertEq(InterestMath.compoundInterest(1, 0, 1, 1, 1), 0);
         assertEq(InterestMath.compoundInterest(1, 1, 0, 1, 1), 0);
+    }
+
+    function testContinuousInterest() public pure {
+        // Independent decimal reference for 1000 * (exp(0.1) - 1), scaled to 18 decimals.
+        uint256 gain = InterestMath.continuousInterest(1000e18, 1000, 365 days, 365 days, 1e4);
+        assertApproxEqAbs(gain, 105_170918075647624811, 10_000);
+        assertEq(gain, InterestMath.continuousInterest(1000e18, 1e17, 1, 1, 1e18));
+        assertEq(InterestMath.continuousInterest(1000e6, 1, 1, 1, 10), 105_170918);
+        assertEq(InterestMath.continuousInterest(0, 1, 1, 1, 1), 0);
+        assertEq(InterestMath.continuousInterest(1e18, 0, 1, 1, 1), 0);
+        assertEq(InterestMath.continuousInterest(1e18, 1, 0, 1, 1), 0);
+        assertEq(InterestMath.continuousInterest(1e18, 1, 1, 1, 1e19), 0);
+    }
+
+    function testContinuousRateChanges() public pure {
+        // 5%, 8% and 12% for successive periods. Reference exponent = 5.7 / 365.
+        uint256 rateTime = 500 * 10 days + 800 * 20 days + 1200 * 30 days;
+        uint256 gain = InterestMath.continuousInterestFromAccumulator(1000e18, rateTime, 365 days, 1e4);
+        assertApproxEqAbs(gain, 15_739012153805918338, 10_000);
+        assertEq(InterestMath.continuousInterestFromAccumulator(1000e6, rateTime, 365 days, 1e4), 15_739012);
+        assertEq(gain, InterestMath.continuousInterest(1000e18, 950, 60 days, 365 days, 1e4));
+    }
+
+    function testFuzzContinuousEquivalentAPY(uint96 principal, uint32 rate) public pure {
+        // Compare exp(rate) with pow(1 + APY, 1) using the corresponding logarithmic rate.
+        uint256 apy = uint256(rate % 10_001) * 1e14;
+        uint256 continuousRate = uint256(FixedPointMathLib.lnWad(int256(1e18 + apy)));
+        assertEq(
+            InterestMath.continuousInterest(principal, continuousRate, 1, 1, 1e18),
+            InterestMath.compoundInterest(principal, apy, 1, 1, 1e18)
+        );
     }
 
     function testChangeAndFlow() public pure {
@@ -61,6 +93,12 @@ contract InterestRateMathTest is Test {
         this.invalid(5);
         vm.expectRevert(RateMath.InvalidScale.selector);
         this.invalid(6);
+        vm.expectRevert(InterestMath.InvalidScale.selector);
+        this.invalid(7);
+        vm.expectRevert(InterestMath.InvalidYear.selector);
+        this.invalid(8);
+        vm.expectRevert(FixedPointMathLib.ExpOverflow.selector);
+        this.invalid(9);
     }
 
     function invalid(uint256 scenario) external pure returns (uint256) {
@@ -70,6 +108,9 @@ contract InterestRateMathTest is Test {
         if (scenario == 3) return RateMath.annualizedReturn(2, 1, 1, 1, 1);
         if (scenario == 4) return RateMath.annualizedReturn(1, 2, 0, 1, 1);
         if (scenario == 5) return RateMath.ratePerSecond(1, 1, 0, 1);
-        return RateMath.ratePerSecond(1, 1, 1, 0);
+        if (scenario == 6) return RateMath.ratePerSecond(1, 1, 1, 0);
+        if (scenario == 7) return InterestMath.continuousInterest(0, 0, 0, 1, 0);
+        if (scenario == 8) return InterestMath.continuousInterestFromAccumulator(1, 1, 0, 1);
+        return InterestMath.continuousInterest(1, 136, 1, 1, 1);
     }
 }
